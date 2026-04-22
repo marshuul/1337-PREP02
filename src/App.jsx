@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
+const STORAGE_KEY = "pool-checklist-progress";
 
 const sections = [
   {
@@ -260,9 +262,37 @@ const sections = [
 ];
 
 export default function PoolChecklist() {
-  const [checked, setChecked] = useState({});
+  const [checked, setChecked] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
   const [activeSection, setActiveSection] = useState(null);
   const [filter, setFilter] = useState("all");
+
+  // Prevent multiple alerts for quota exceeded
+  const quotaAlertedRef = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(checked));
+    } catch (e) {
+      if (
+        e instanceof DOMException &&
+        (e.name === "QuotaExceededError" ||
+          e.name === "NS_ERROR_DOM_QUOTA_REACHED") &&
+        !quotaAlertedRef[0]
+      ) {
+        alert(
+          "Local storage quota exceeded! Progress will not be saved until space is freed.",
+        );
+        quotaAlertedRef[1](true);
+      }
+    }
+  }, [checked, quotaAlertedRef]);
 
   const toggle = (key) => {
     setChecked((prev) => ({ ...prev, [key]: !prev[key] }));
